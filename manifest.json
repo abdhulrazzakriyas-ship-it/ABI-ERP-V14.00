@@ -1,0 +1,11 @@
+{
+  "name": "ATASO BOOK INDUSTRIES ERP",
+  "short_name": "ATASO ERP",
+  "description": "ATASO BOOK INDUSTRIES — Warehouse Stock, Dispatches, Billing & Notifications ERP",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#172B4D",
+  "theme_color": "#172B4D",
+  "orientation": "any"
+}

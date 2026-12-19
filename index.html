@@ -1,0 +1,2122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <meta name="theme-color" content="#172B4D" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ATASO ERP" />
+  <link rel="manifest" href="manifest.json" />
+  <title>ATASO BOOK INDUSTRIES — Stock Inventory &amp; Billing System</title>
+  <link rel="stylesheet" href="style.css?v=20261219-2" />
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('ATASO_UI_THEME') || 'ataso';
+        if (['ataso', 'white', 'black', 'gray'].indexOf(t) === -1) t = 'ataso';
+        document.documentElement.setAttribute('data-theme', t);
+      } catch (_) {}
+    })();
+  </script>
+
+  <!-- Lightweight CDN Dependencies: Supabase JS v2, jsPDF + AutoTable (A4 PDFs), SheetJS (Excel Import/Export) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <!-- Supabase Configuration (Project URL & Publishable Key only) -->
+  <script src="supabase-config.js"></script>
+</head>
+<body>
+  <!-- Global Toast Notifications -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- =======================================================================
+       SECURE LOGIN SCREEN (SUPABASE AUTHENTICATION)
+       ======================================================================= -->
+  <section id="auth-login-screen" class="auth-screen">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="auth-logo-mark">AT</div>
+        <div>
+          <h1>ATASO BOOK INDUSTRIES</h1>
+          <p>Stock Inventory &amp; Billing ERP &bull; Secure Access</p>
+        </div>
+      </div>
+
+      <div id="login-error-banner" class="alert alert-danger text-sm hidden"></div>
+      <div id="login-info-banner" class="alert alert-info text-sm hidden"></div>
+
+      <form id="auth-login-form" autocomplete="on">
+        <div class="form-group">
+          <label for="login-identifier">Username or Email *</label>
+          <input type="text" id="login-identifier" required autocomplete="username" placeholder="e.g. owner, father, staff1 or email" />
+        </div>
+        <div class="form-group">
+          <label for="login-password">PIN / Password *</label>
+          <input type="password" id="login-password" required minlength="6" autocomplete="current-password" placeholder="Enter your PIN or password (min 6 chars)" />
+        </div>
+        <button type="submit" id="login-submit-btn" class="btn btn-primary btn-block btn-lg">Sign In to ERP</button>
+      </form>
+
+      <!-- First-Time Owner Bootstrap (shown ONLY when 0 Owner accounts exist yet) -->
+      <div id="first-owner-setup-panel" class="hidden mt-1">
+        <div class="divider"></div>
+        <div class="alert alert-warning text-sm">
+          <div>
+            <strong>First-Time Setup Detected:</strong> No Owner / Super Admin account exists yet in Supabase. Create your protected Owner account below (or in Supabase Auth Dashboard) to unlock the ERP.
+          </div>
+        </div>
+        <form id="first-owner-setup-form">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="setup-owner-name">Owner Full Name *</label>
+              <input type="text" id="setup-owner-name" required value="Owner" />
+            </div>
+            <div class="form-group">
+              <label for="setup-owner-username">Owner Username *</label>
+              <input type="text" id="setup-owner-username" required value="owner" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="setup-owner-email">Owner Email (optional — defaults to <code>owner@users.ataso.local</code>)</label>
+            <input type="email" id="setup-owner-email" placeholder="owner@ataso.local or leave blank" />
+          </div>
+          <div class="form-group">
+            <label for="setup-owner-password">Owner PIN / Password (min 6 characters) *</label>
+            <input type="password" id="setup-owner-password" required minlength="6" placeholder="Choose a strong PIN or password (min 6 chars)" />
+          </div>
+          <button type="submit" id="setup-owner-btn" class="btn btn-success btn-block">Create Original Owner / Super Admin</button>
+        </form>
+      </div>
+
+      <div class="auth-footer-credit">Created By <strong>ABDUL RAZZAQ</strong> &bull; Powered By AI</div>
+    </div>
+  </section>
+
+  <!-- =======================================================================
+       MAIN APPLICATION SHELL (Hidden until authenticated)
+       ======================================================================= -->
+  <div id="app-shell" class="app-shell hidden">
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
+
+    <!-- Sidebar Navigation (12 Required Modules) -->
+    <aside id="sidebar" class="sidebar" aria-label="Main Navigation">
+      <div class="sidebar-header">
+        <div class="sidebar-brand">
+          <img id="sidebar-logo-img" alt="ATASO" class="sidebar-logo hidden" />
+          <div class="sidebar-brand-text">
+            <strong>ATASO</strong>
+            <span>BOOK INDUSTRIES</span>
+            <small class="sidebar-credit">Created By ABDUL RAZZAQ &bull; Powered By AI</small>
+          </div>
+        </div>
+        <button type="button" id="close-sidebar-btn" class="icon-btn mobile-only" aria-label="Close Menu">&times;</button>
+      </div>
+
+      <nav class="sidebar-nav" id="sidebar-nav">
+        <button type="button" class="nav-item active" data-view="dashboard">
+          <span class="nav-icon">&#9638;</span><span>Dashboard</span>
+        </button>
+        <button type="button" class="nav-item" data-view="stock">
+          <span class="nav-icon">&#9783;</span><span>Stock Inventory</span>
+        </button>
+        <button type="button" class="nav-item" data-view="categories">
+          <span class="nav-icon">&#9776;</span><span>Categories</span>
+        </button>
+        <button type="button" class="nav-item" data-view="products">
+          <span class="nav-icon">&#9998;</span><span>Products</span>
+        </button>
+        <button type="button" class="nav-item" data-view="factory-dispatch">
+          <span class="nav-icon">&#10148;</span><span>Factory Dispatch</span>
+        </button>
+        <button type="button" class="nav-item" data-view="customers">
+          <span class="nav-icon">&#9786;</span><span>Customers</span>
+        </button>
+        <button type="button" class="nav-item" data-view="billing">
+          <span class="nav-icon">&#9993;</span><span>Customer Billing</span>
+        </button>
+        <button type="button" class="nav-item" data-view="invoices">
+          <span class="nav-icon">&#9745;</span><span>Invoice History</span>
+        </button>
+        <button type="button" class="nav-item" data-view="salespeople">
+          <span class="nav-icon">&#9733;</span><span>Salespeople</span>
+        </button>
+        <button type="button" class="nav-item" data-view="salesperson-dispatch">
+          <span class="nav-icon">&#10132;</span><span>Salesperson Dispatch</span>
+        </button>
+        <button type="button" class="nav-item" data-view="salesperson-invoices">
+          <span class="nav-icon">&#9777;</span><span>Salesperson Invoice History</span>
+        </button>
+        <button type="button" class="nav-item" data-view="salesperson-returns">
+          <span class="nav-icon">&#8617;</span><span>Salesperson Returns</span>
+        </button>
+        <button type="button" class="nav-item" data-view="customer-returns">
+          <span class="nav-icon">&#8634;</span><span>Customer Returns</span>
+        </button>
+        <button type="button" class="nav-item" data-view="reports">
+          <span class="nav-icon">&#9782;</span><span>Reports</span>
+        </button>
+        <button type="button" class="nav-item hidden" id="nav-notifications-btn" data-view="notifications">
+          <span class="nav-icon">&#128276;</span><span>Notifications</span><span id="nav-notif-badge" class="nav-badge-pill hidden">0</span>
+        </button>
+        <button type="button" class="nav-item hidden" id="nav-user-management-btn" data-view="user-management">
+          <span class="nav-icon">&#128101;</span><span>User Management</span>
+        </button>
+        <button type="button" class="nav-item" data-view="settings">
+          <span class="nav-icon">&#9881;</span><span>Settings</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="theme-switcher-mini" role="group" aria-label="Color Theme">
+          <button type="button" class="theme-pill-btn active" data-theme-pick="ataso" title="ATASO Navy &amp; Red">
+            <span class="theme-swatch-dot" style="background:#172B4D;"></span>Navy
+          </button>
+          <button type="button" class="theme-pill-btn" data-theme-pick="white" title="White Theme">
+            <span class="theme-swatch-dot" style="background:#FFFFFF;border-color:#94a3b8;"></span>White
+          </button>
+          <button type="button" class="theme-pill-btn" data-theme-pick="black" title="Black Theme">
+            <span class="theme-swatch-dot" style="background:#000000;"></span>Black
+          </button>
+          <button type="button" class="theme-pill-btn" data-theme-pick="gray" title="Gray Theme">
+            <span class="theme-swatch-dot" style="background:#4B5563;"></span>Gray
+          </button>
+        </div>
+        <div class="user-chip">
+          <div class="user-avatar" id="user-avatar">A</div>
+          <div class="user-meta">
+            <div class="user-name" id="current-user-name">User</div>
+            <div class="user-role" id="current-user-role">ATASO ERP &bull; v5.0 RBAC</div>
+          </div>
+        </div>
+        <button type="button" id="logout-btn" class="btn btn-outline-light btn-sm btn-block mt-1">Sign Out</button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Area -->
+    <div class="main-wrapper">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" id="open-sidebar-btn" class="icon-btn mobile-tablet-only" aria-label="Open Navigation">
+            &#9776;
+          </button>
+          <div>
+            <h2 id="page-title" class="page-title">Dashboard</h2>
+            <p id="page-subtitle" class="page-subtitle">Real-time factory inventory &amp; billing overview</p>
+            <div class="topbar-credit">Created By <strong>ABDUL RAZZAQ</strong> &bull; Powered By AI</div>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <span id="realtime-status-badge" class="badge badge-info" title="Supabase Realtime Sync Status">Connecting...</span>
+          <div class="notif-bell-wrap hidden" id="notif-bell-wrap">
+            <button type="button" id="notif-bell-btn" class="btn btn-outline btn-sm notif-bell-btn" title="Super Admin Notifications &amp; Activity Log" aria-label="Notifications">
+              <span class="notif-bell-icon">&#128276;</span>
+              <span id="notif-unread-badge" class="notif-count-badge hidden">0</span>
+            </button>
+          </div>
+          <button type="button" id="refresh-data-btn" class="btn btn-outline btn-sm" title="Sync latest Supabase records">
+            &#8635; Sync
+          </button>
+          <button type="button" id="topbar-logout-btn" class="btn btn-outline btn-sm" title="Sign Out Securely">
+            Sign Out
+          </button>
+          <button type="button" id="topbar-new-invoice-btn" class="btn btn-primary btn-sm hide-xs" data-quick-nav="billing">
+            + New Invoice
+          </button>
+        </div>
+      </header>
+
+      <!-- Dynamic Page Content -->
+      <main id="main-content" class="main-content">
+
+        <!-- ===============================================================
+             1. DASHBOARD VIEW
+             =============================================================== -->
+        <section id="view-dashboard" class="view active">
+          <div class="kpi-grid" id="dashboard-kpis">
+            <div class="kpi-card">
+              <span class="kpi-label">Total Active Products</span>
+              <strong class="kpi-value" id="kpi-active-products">0</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Total Categories</span>
+              <strong class="kpi-value" id="kpi-categories">0</strong>
+            </div>
+            <div class="kpi-card kpi-accent">
+              <span class="kpi-label">Warehouse Stock: Available Stock</span>
+              <strong class="kpi-value" id="kpi-total-stock">0</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Today's Customer Billing (OUT)</span>
+              <strong class="kpi-value" id="kpi-today-invoices">0</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Today's Factory Dispatch (IN)</span>
+              <strong class="kpi-value" id="kpi-today-factory">0</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Today's Salesperson Dispatch (OUT)</span>
+              <strong class="kpi-value" id="kpi-today-salesperson">0</strong>
+            </div>
+            <div class="kpi-card kpi-warning">
+              <span class="kpi-label">Low-Stock Products</span>
+              <strong class="kpi-value" id="kpi-low-stock">0</strong>
+            </div>
+            <div class="kpi-card kpi-danger">
+              <span class="kpi-label">Out-of-Stock Products</span>
+              <strong class="kpi-value" id="kpi-out-stock">0</strong>
+            </div>
+            <div class="kpi-card kpi-accent">
+              <span class="kpi-label">Today's Returns (Good IN)</span>
+              <strong class="kpi-value" id="kpi-today-returns">0</strong>
+            </div>
+            <div class="kpi-card kpi-warning">
+              <span class="kpi-label">Pending Return Inspections</span>
+              <strong class="kpi-value" id="kpi-pending-returns">0</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Held Non-Salable (Dmg/Def)</span>
+              <strong class="kpi-value" id="kpi-held-returns">0</strong>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Quick Actions</h3>
+            </div>
+            <div class="quick-actions-grid">
+              <button type="button" class="quick-btn" data-quick-nav="factory-dispatch">
+                <span class="quick-icon">&#10148;</span> Factory Dispatch (IN)
+              </button>
+              <button type="button" class="quick-btn quick-btn-primary" data-quick-nav="billing">
+                <span class="quick-icon">&#9993;</span> Customer Billing (OUT)
+              </button>
+              <button type="button" class="quick-btn" data-quick-nav="salesperson-dispatch">
+                <span class="quick-icon">&#10132;</span> Salesperson Dispatch (OUT)
+              </button>
+              <button type="button" class="quick-btn" data-quick-nav="salesperson-returns">
+                <span class="quick-icon">&#8617;</span> Salesperson Return (IN)
+              </button>
+              <button type="button" class="quick-btn" data-quick-nav="customer-returns">
+                <span class="quick-icon">&#8634;</span> Customer Return (IN)
+              </button>
+              <button type="button" class="quick-btn" id="dash-add-product-btn">
+                <span class="quick-icon">+</span> Add Product
+              </button>
+              <button type="button" class="quick-btn" id="dash-add-category-btn">
+                <span class="quick-icon">+</span> Add Category
+              </button>
+              <button type="button" class="quick-btn" data-quick-nav="stock">
+                <span class="quick-icon">&#9783;</span> View Stock
+              </button>
+            </div>
+          </div>
+
+          <div class="two-col-grid">
+            <div class="card">
+              <div class="card-header">
+                <h3>Low-Stock &amp; Out-of-Stock Alerts</h3>
+                <button type="button" class="btn btn-sm btn-outline" data-quick-nav="stock">Manage Stock</button>
+              </div>
+              <div class="table-responsive">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Product</th>
+                      <th>Category</th>
+                      <th class="num">Stock</th>
+                      <th class="num">Min</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="dashboard-alerts-tbody">
+                    <tr><td colspan="5" class="text-center text-muted">Loading alerts...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3>Recent Stock &amp; Billing Transactions</h3>
+                <button type="button" class="btn btn-sm btn-outline" data-quick-nav="reports">Full Reports</button>
+              </div>
+              <div class="table-responsive">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Date/Time</th>
+                      <th>Type</th>
+                      <th>Product</th>
+                      <th class="num">Qty</th>
+                      <th>Ref</th>
+                    </tr>
+                  </thead>
+                  <tbody id="dashboard-recent-tbody">
+                    <tr><td colspan="5" class="text-center text-muted">Loading transactions...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             2. STOCK INVENTORY VIEW (Manual Opening Stock + Excel Import + Adjustments)
+             =============================================================== -->
+        <section id="view-stock" class="view">
+          <div id="needs-opening-banner" class="alert alert-warning hidden">
+            <div>
+              <strong>Opening Stock Required:</strong>
+              <span id="needs-opening-count">0</span> product(s) have not had opening stock entered yet (not assumed zero).
+            </div>
+            <button type="button" id="filter-needs-opening-btn" class="btn btn-sm btn-warning">Show Pending Opening Stock</button>
+          </div>
+
+          <div class="toolbar">
+            <div class="toolbar-filters">
+              <input type="search" id="stock-search" class="input-search" placeholder="Search product name or ID..." />
+              <select id="stock-category-filter"></select>
+              <select id="stock-alert-filter">
+                <option value="all">All Stock Levels</option>
+                <option value="needs_opening">Needs Opening Stock</option>
+                <option value="low">Low Stock (&le; Min)</option>
+                <option value="out">Out of Stock (0)</option>
+                <option value="approaching">Approaching Minimum</option>
+                <option value="healthy">Healthy Stock</option>
+              </select>
+            </div>
+            <div class="toolbar-actions">
+              <button type="button" id="stock-download-pdf-btn" class="btn btn-primary btn-sm">Download Stock PDF</button>
+              <button type="button" id="stock-print-btn" class="btn btn-outline btn-sm">Print Stock</button>
+              <button type="button" id="open-manual-opening-btn" class="btn btn-outline btn-sm">Manual Opening Stock</button>
+              <button type="button" id="open-excel-import-btn" class="btn btn-outline btn-sm">Excel Opening Import</button>
+              <button type="button" id="open-stock-adjust-btn" class="btn btn-outline btn-sm">Stock Adjustment</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Product Name</th>
+                    <th>Category</th>
+                    <th class="num">Retail Price</th>
+                    <th class="num">Opening</th>
+                    <th class="num">Warehouse Stock (Available)</th>
+                    <th class="num">Held (Dmg/Def/Pend)</th>
+                    <th class="num">Min Stock</th>
+                    <th>Alert Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="stock-table-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             3. CATEGORIES VIEW
+             =============================================================== -->
+        <section id="view-categories" class="view">
+          <div class="toolbar">
+            <div class="toolbar-filters">
+              <input type="search" id="category-search" class="input-search" placeholder="Search categories..." />
+            </div>
+            <div class="toolbar-actions">
+              <button type="button" id="add-category-btn" class="btn btn-primary">+ Add Category</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Order</th>
+                    <th>Category Name</th>
+                    <th>Description</th>
+                    <th class="num">Products</th>
+                    <th class="num">Total Stock</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="categories-table-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             4. PRODUCTS VIEW
+             =============================================================== -->
+        <section id="view-products" class="view">
+          <!-- Pending Duplicate Review Banner (from ITEM LIST 2.pdf) -->
+          <div id="duplicate-review-banner" class="alert alert-warning hidden">
+            <div>
+              <strong>Duplicate Records Detected for Review:</strong>
+              <span id="duplicate-review-count">0</span> exact duplicate name &amp; price record(s) from the master list need review before merging.
+            </div>
+            <button type="button" id="open-duplicate-review-btn" class="btn btn-sm btn-warning">Review Duplicates</button>
+          </div>
+
+          <!-- Missing Retail Price Alert Banner -->
+          <div id="missing-price-banner" class="alert alert-info hidden">
+            <div>
+              <strong>Missing Retail Prices (-):</strong>
+              <span id="missing-price-count">0</span> product(s) are marked for manual price entry and cannot be billed until a price is set.
+            </div>
+            <button type="button" id="filter-missing-price-btn" class="btn btn-sm btn-outline">Show Missing Prices</button>
+          </div>
+
+          <div class="toolbar">
+            <div class="toolbar-filters">
+              <input type="search" id="product-search" class="input-search" placeholder="Search product name or ID..." />
+              <select id="product-category-filter"></select>
+              <select id="product-status-filter">
+                <option value="all">All Statuses</option>
+                <option value="active">Active Only</option>
+                <option value="inactive">Inactive Only</option>
+                <option value="missing_price">Missing Price (-)</option>
+                <option value="needs_opening">Needs Opening Stock</option>
+              </select>
+            </div>
+            <div class="toolbar-actions">
+              <button type="button" id="add-product-btn" class="btn btn-primary">+ Add Product</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Product ID</th>
+                    <th>Product Name</th>
+                    <th>Category</th>
+                    <th class="num">Retail Price (Rs.)</th>
+                    <th class="num">Dispatch Cost (Rs.)</th>
+                    <th class="num">Units / Box</th>
+                    <th class="num">Warehouse Stock (Available)</th>
+                    <th class="num">Min Stock</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="products-table-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             5. FACTORY DISPATCH VIEW
+             =============================================================== -->
+        <section id="view-factory-dispatch" class="view">
+          <div class="split-layout">
+            <!-- Left: Create Factory Dispatch -->
+            <div class="card">
+              <div class="card-header">
+                <h3>Record Factory Dispatch (Goods IN)</h3>
+                <span class="badge badge-success">Factory Dispatch: Goods IN to Warehouse</span>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="fd-category-select">1. Select Category</label>
+                  <select id="fd-category-select"></select>
+                </div>
+                <div class="form-group flex-2">
+                  <label for="fd-product-search">2. Select Product (Tap or Type Name, Price, or ID) *</label>
+                  <div class="searchable-select" id="fd-product-combobox">
+                    <div class="searchable-input-wrap">
+                      <input type="text" id="fd-product-search" class="searchable-input" autocomplete="off" placeholder="Tap or type e.g. EX 120P, Rs. 165, ABI-071..." />
+                      <button type="button" id="fd-product-clear-btn" class="searchable-clear-btn" title="Clear search &amp; show all" aria-label="Clear search">&times;</button>
+                      <button type="button" id="fd-product-toggle-btn" class="searchable-toggle-btn" title="Open product dropdown" aria-label="Toggle product dropdown">&#9662;</button>
+                    </div>
+                    <div id="fd-product-dropdown" class="searchable-dropdown hidden" role="listbox"></div>
+                    <select id="fd-product-select" class="sr-only-select" aria-hidden="true" tabindex="-1"></select>
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label>Warehouse Stock (Available)</label>
+                  <div id="fd-available-stock" class="stat-pill">0</div>
+                </div>
+                <div class="form-group">
+                  <label for="fd-qty-input">Qty IN (+)</label>
+                  <input type="number" id="fd-qty-input" min="1" step="1" placeholder="Qty IN" />
+                </div>
+              </div>
+
+              <button type="button" id="fd-add-item-btn" class="btn btn-outline btn-block">+ Add Product to Factory Dispatch (IN)</button>
+
+              <div class="divider"></div>
+
+              <h4>Factory Dispatch Items Review (Stock IN)</h4>
+              <div class="table-responsive">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Product</th>
+                      <th class="num">Current Warehouse</th>
+                      <th class="num">Dispatch IN (+)</th>
+                      <th class="num">New Warehouse Stock</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="fd-cart-tbody">
+                    <tr><td colspan="5" class="text-center text-muted">No products added yet.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="form-row mt-1">
+                <div class="form-group">
+                  <label for="fd-destination">Receiving Warehouse / Note</label>
+                  <input type="text" id="fd-destination" placeholder="e.g. Main Warehouse / Kandy" />
+                </div>
+                <div class="form-group">
+                  <label for="fd-vehicle">Vehicle No (Optional)</label>
+                  <input type="text" id="fd-vehicle" placeholder="e.g. CP AB-1234" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="fd-notes">Dispatch Notes</label>
+                <input type="text" id="fd-notes" placeholder="Optional notes..." />
+              </div>
+
+              <div class="summary-bar">
+                <span>Total Factory Dispatch IN (+): <strong id="fd-total-qty">0</strong></span>
+                <button type="button" id="fd-confirm-btn" class="btn btn-primary btn-lg">Confirm &amp; Add to Warehouse Stock</button>
+              </div>
+            </div>
+
+            <!-- Right: Factory Dispatch History -->
+            <div class="card">
+              <div class="card-header">
+                <h3>Factory Dispatch History</h3>
+                <input type="search" id="fd-history-search" class="input-sm" placeholder="Search Ref or Destination..." />
+              </div>
+              <div class="table-responsive">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Dispatch Ref</th>
+                      <th>Date/Time</th>
+                      <th>Destination</th>
+                      <th class="num">Total Qty</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="fd-history-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             6. CUSTOMERS VIEW
+             =============================================================== -->
+        <section id="view-customers" class="view">
+          <div class="toolbar">
+            <div class="toolbar-filters">
+              <input type="search" id="customer-search" class="input-search" placeholder="Search customer name, ID, telephone..." />
+              <select id="customer-status-filter">
+                <option value="all">All Customers</option>
+                <option value="active">Active Only</option>
+                <option value="inactive">Inactive Only</option>
+              </select>
+              <select id="customer-sp-filter" aria-label="Filter by Assigned Salesperson">
+                <option value="all">All Salespeople</option>
+              </select>
+            </div>
+            <div class="toolbar-actions">
+              <button type="button" id="add-customer-btn" class="btn btn-primary">+ Add Customer</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Customer ID</th>
+                    <th>Customer Name</th>
+                    <th>Assigned Salesperson</th>
+                    <th>Contact Person</th>
+                    <th>Telephone</th>
+                    <th>Address</th>
+                    <th class="num">Add. Discount</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="customers-table-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             7. CUSTOMER BILLING VIEW
+             =============================================================== -->
+        <section id="view-billing" class="view">
+          <div class="billing-grid">
+            <!-- Left: Customer + Product Selection -->
+            <div class="card">
+              <div class="card-header">
+                <h3 id="bill-form-title">Create Customer Invoice</h3>
+                <div class="toolbar-actions" style="width:auto;gap:8px;flex-wrap:wrap;">
+                  <button type="button" id="bill-edit-existing-btn" class="btn btn-sm btn-outline" onclick="openPickInvoiceToEditModal()">Edit Existing Invoice</button>
+                  <span class="badge badge-danger">Customer Billing: Goods OUT to Customer (-)</span>
+                </div>
+              </div>
+
+              <div id="bill-edit-banner" class="alert alert-warning hidden" style="justify-content:space-between;align-items:center;margin-bottom:12px;">
+                <div><strong>Editing Invoice <span id="bill-edit-inv-no"></span></strong> &mdash; Modify customer, items, boxes/pieces, or discounts and save.</div>
+                <button type="button" id="bill-cancel-edit-btn" class="btn btn-sm btn-outline" onclick="clearBillingCart()">Cancel Edit</button>
+              </div>
+
+              <div class="form-group">
+                <label for="bill-customer-select">1. Select Customer</label>
+                <select id="bill-customer-select"></select>
+              </div>
+
+              <div id="bill-customer-info" class="info-strip hidden">
+                <div><strong id="bill-cust-name"></strong> (<span id="bill-cust-code"></span>) &bull; Salesperson: <strong id="bill-cust-sp" class="text-navy">Unassigned</strong></div>
+                <div class="text-sm text-muted">
+                  Tel: <span id="bill-cust-tel">-</span> | Additional Discount: <strong id="bill-cust-disc" class="text-navy">0%</strong>
+                </div>
+              </div>
+
+              <div class="divider"></div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="bill-category-select">2. Category</label>
+                  <select id="bill-category-select"></select>
+                </div>
+                <div class="form-group flex-2">
+                  <label for="bill-product-search">3. Select Product (Click or Type Name, Price, or ID) *</label>
+                  <div class="searchable-select" id="bill-product-combobox">
+                    <div class="searchable-input-wrap">
+                      <input type="text" id="bill-product-search" class="searchable-input" autocomplete="off" placeholder="Click or type e.g. EX 120P, Rs. 165, ABI-071..." />
+                      <button type="button" id="bill-product-clear-btn" class="searchable-clear-btn" title="Clear search &amp; show all" aria-label="Clear search">&times;</button>
+                      <button type="button" id="bill-product-toggle-btn" class="searchable-toggle-btn" title="Open product dropdown" aria-label="Toggle product dropdown">&#9662;</button>
+                    </div>
+                    <div id="bill-product-dropdown" class="searchable-dropdown hidden" role="listbox"></div>
+                    <select id="bill-product-select" class="sr-only-select" aria-hidden="true" tabindex="-1"></select>
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label>Retail Price / Pc</label>
+                  <div id="bill-unit-price" class="stat-pill">Rs. 0.00</div>
+                </div>
+                <div class="form-group">
+                  <label>Units per Box</label>
+                  <div id="bill-units-per-box" class="stat-pill">-</div>
+                </div>
+                <div class="form-group">
+                  <label>Warehouse Stock (Pcs)</label>
+                  <div id="bill-avail-stock" class="stat-pill">0</div>
+                </div>
+              </div>
+
+              <div id="bill-no-box-warning" class="alert alert-warning text-sm hidden">
+                <div>
+                  <strong>Packing Not Set:</strong> Enter <strong>Units per Box</strong> for this item before using box quantities (or enter Total Pieces directly).
+                </div>
+                <div class="inline-box-setup">
+                  <input type="number" id="bill-quick-box-input" min="1" step="1" placeholder="Pcs/Box" style="width:95px;" />
+                  <button type="button" id="bill-quick-box-btn" class="btn btn-sm btn-warning">Save Units/Box</button>
+                </div>
+              </div>
+
+              <div class="form-row box-qty-row">
+                <div class="form-group">
+                  <label for="bill-boxes-input">Full Boxes</label>
+                  <input type="number" id="bill-boxes-input" min="0" step="1" placeholder="0" />
+                </div>
+                <div class="form-group">
+                  <label for="bill-loose-input">Loose Pieces</label>
+                  <input type="number" id="bill-loose-input" min="0" step="1" placeholder="0" />
+                </div>
+                <div class="form-group">
+                  <label for="bill-qty-input">4. Total Pieces *</label>
+                  <input type="number" id="bill-qty-input" min="1" step="1" placeholder="Total Pcs" />
+                </div>
+                <div class="form-group flex-2">
+                  <label>Packing Conversion Preview</label>
+                  <div id="bill-qty-formula" class="stat-pill text-sm">Enter boxes/loose or total pieces</div>
+                </div>
+              </div>
+
+              <button type="button" id="bill-add-item-btn" class="btn btn-primary btn-block">+ Add Product to Invoice</button>
+
+              <div class="divider"></div>
+
+              <h4>Invoice Items</h4>
+              <div class="table-responsive">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Product</th>
+                      <th class="num">Retail / Pc</th>
+                      <th class="num">Units / Box</th>
+                      <th class="num">Boxes + Loose</th>
+                      <th class="num">Total Pcs</th>
+                      <th class="num">Line Total</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="bill-cart-tbody">
+                    <tr><td colspan="7" class="text-center text-muted">No items added to invoice yet.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Right: Sequential Discount Summary & Finalize -->
+            <div class="card billing-summary-card">
+              <div class="card-header">
+                <h3>Invoice Summary</h3>
+              </div>
+
+              <div class="calc-breakdown">
+                <div class="calc-row">
+                  <span>Total Items / Pieces</span>
+                  <strong id="bill-sum-units">0 items / 0 pieces</strong>
+                </div>
+                <div class="calc-row">
+                  <span>Total Full Boxes</span>
+                  <strong id="bill-sum-boxes">0 Boxes</strong>
+                </div>
+                <div class="calc-row">
+                  <span>Original Retail Total</span>
+                  <strong id="bill-sum-original">Rs. 0.00</strong>
+                </div>
+                <div class="calc-row calc-discount">
+                  <span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    First Discount (%):
+                    <input type="number" id="bill-first-disc-input" min="0" max="100" step="0.01" value="25" style="width:74px;padding:3px 6px;text-align:right;font-weight:700;" aria-label="First Discount Percentage" />
+                  </span>
+                  <strong id="bill-sum-first-disc">- Rs. 0.00</strong>
+                </div>
+                <div class="calc-row calc-subtotal">
+                  <span>Amount After First Discount</span>
+                  <strong id="bill-sum-after-first">Rs. 0.00</strong>
+                </div>
+                <div class="calc-row calc-discount">
+                  <span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    Additional Discount (%):
+                    <input type="number" id="bill-add-disc-input" min="0" max="100" step="0.01" value="0" style="width:74px;padding:3px 6px;text-align:right;font-weight:700;" aria-label="Additional Discount Percentage" />
+                  </span>
+                  <strong id="bill-sum-add-disc">- Rs. 0.00</strong>
+                </div>
+                <div class="calc-total">
+                  <span>Final Payable Amount</span>
+                  <strong id="bill-sum-final">Rs. 0.00</strong>
+                </div>
+              </div>
+
+              <div class="form-group mt-1">
+                <label for="bill-notes">Invoice Notes (Optional)</label>
+                <textarea id="bill-notes" rows="2" placeholder="Payment terms, delivery reference, etc."></textarea>
+              </div>
+
+              <div class="form-group mt-1">
+                <label>Print Format After Confirm</label>
+                <div class="print-mode-switch print-mode-switch-3" role="group" aria-label="Customer Invoice Print Format">
+                  <button type="button" id="bill-mode-a4-btn" class="print-mode-btn active" data-print-target="bill" data-print-mode="a4">Full A4</button>
+                  <button type="button" id="bill-mode-thermal-a4-btn" class="print-mode-btn" data-print-target="bill" data-print-mode="thermal_a4">Thermal on A4 (2-Up)</button>
+                  <button type="button" id="bill-mode-thermal-btn" class="print-mode-btn" data-print-target="bill" data-print-mode="thermal">80mm Roll (2 Copies)</button>
+                </div>
+                <small class="text-muted">Use <strong>Thermal on A4 (2-Up)</strong> for Epson L3210 / A4 printers (prints Customer + Office side-by-side on 1 A4 sheet).</small>
+              </div>
+
+              <button type="button" id="bill-confirm-btn" class="btn btn-success btn-block btn-lg">
+                Confirm Invoice &amp; Generate PDF
+              </button>
+              <button type="button" id="bill-clear-btn" class="btn btn-ghost btn-block btn-sm mt-half">
+                Clear Invoice Cart
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             8. INVOICE HISTORY VIEW
+             =============================================================== -->
+        <section id="view-invoices" class="view">
+          <div class="toolbar">
+            <div class="toolbar-filters">
+              <input type="search" id="inv-search" class="input-search" placeholder="Search Invoice No or Customer..." />
+              <select id="inv-status-filter">
+                <option value="ALL">All Invoices</option>
+                <option value="FINALIZED">Finalized Only</option>
+                <option value="CANCELLED">Cancelled Only</option>
+              </select>
+              <input type="date" id="inv-date-from" title="From Date" />
+              <input type="date" id="inv-date-to" title="To Date" />
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Invoice No</th>
+                    <th>Date/Time</th>
+                    <th>Customer</th>
+                    <th class="num">Retail Total</th>
+                    <th class="num">Add. Disc %</th>
+                    <th class="num">Final Payable</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="invoices-table-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             9. SALESPEOPLE VIEW
+             =============================================================== -->
+        <section id="view-salespeople" class="view">
+          <div class="toolbar">
+            <div class="toolbar-filters">
+              <input type="search" id="sp-search" class="input-search" placeholder="Search salesperson name, ID, contact..." />
+              <select id="sp-status-filter">
+                <option value="ALL">All Statuses</option>
+                <option value="ACTIVE">Active Only</option>
+                <option value="INACTIVE">Inactive Only</option>
+              </select>
+            </div>
+            <div class="toolbar-actions">
+              <button type="button" id="add-salesperson-btn" class="btn btn-primary">+ Add Salesperson</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Salesperson ID</th>
+                    <th>Name</th>
+                    <th>Contact Number</th>
+                    <th>Status</th>
+                    <th class="num">Customers</th>
+                    <th class="num">Dispatches</th>
+                    <th class="num">Held Stock</th>
+                    <th class="num">Net Sales</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="salespeople-table-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             10. SALESPERSON DISPATCH VIEW (Separate Dispatch Cost x Pieces)
+             =============================================================== -->
+        <section id="view-salesperson-dispatch" class="view">
+          <div class="split-layout">
+            <div class="card">
+              <div class="card-header">
+                <h3 id="spd-form-title">Issue Goods to Salesperson</h3>
+                <div class="toolbar-actions" style="width:auto;gap:8px;flex-wrap:wrap;">
+                  <button type="button" id="spd-edit-existing-btn" class="btn btn-sm btn-outline" onclick="openPickSpDispatchToEditModal()">Edit Existing Dispatch</button>
+                  <span class="badge badge-warning">Salesperson Dispatch: Goods OUT (Cost &times; Pieces, No Discounts) &bull; Customer Billing Auto-Links to Mr. Riyas</span>
+                </div>
+              </div>
+
+              <div id="spd-edit-banner" class="alert alert-warning hidden" style="justify-content:space-between;align-items:center;margin-bottom:12px;">
+                <div><strong>Editing Salesperson Dispatch <span id="spd-edit-disp-no"></span></strong> &mdash; Adjust salesperson, items, boxes/pieces, or notes and save.</div>
+                <button type="button" id="spd-cancel-edit-btn" class="btn btn-sm btn-outline" onclick="cancelEditSalespersonDispatch()">Cancel Edit</button>
+              </div>
+
+              <div class="form-group">
+                <label for="spd-salesperson-select">1. Select Salesperson</label>
+                <select id="spd-salesperson-select"></select>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="spd-category-select">2. Category</label>
+                  <select id="spd-category-select"></select>
+                </div>
+                <div class="form-group flex-2">
+                  <label for="spd-product-search">3. Select Product (Click or Type Name, Price, or ID) *</label>
+                  <div class="searchable-select" id="spd-product-combobox">
+                    <div class="searchable-input-wrap">
+                      <input type="text" id="spd-product-search" class="searchable-input" autocomplete="off" placeholder="Click or type e.g. EX 120P, Rs. 165, ABI-071..." />
+                      <button type="button" id="spd-product-clear-btn" class="searchable-clear-btn" title="Clear search &amp; show all" aria-label="Clear search">&times;</button>
+                      <button type="button" id="spd-product-toggle-btn" class="searchable-toggle-btn" title="Open product dropdown" aria-label="Toggle product dropdown">&#9662;</button>
+                    </div>
+                    <div id="spd-product-dropdown" class="searchable-dropdown hidden" role="listbox"></div>
+                    <select id="spd-product-select" class="sr-only-select" aria-hidden="true" tabindex="-1"></select>
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label>Retail Price / Pc</label>
+                  <div id="spd-retail-price" class="stat-pill">-</div>
+                </div>
+                <div class="form-group">
+                  <label>Dispatch Cost / Pc</label>
+                  <div id="spd-dispatch-cost" class="stat-pill">-</div>
+                </div>
+                <div class="form-group">
+                  <label>Units per Box</label>
+                  <div id="spd-units-per-box" class="stat-pill">-</div>
+                </div>
+                <div class="form-group">
+                  <label>Warehouse Stock (Pcs)</label>
+                  <div id="spd-available-stock" class="stat-pill">0</div>
+                </div>
+              </div>
+
+              <div id="spd-no-box-warning" class="alert alert-warning text-sm hidden">
+                <div>
+                  <strong>Packing Not Set:</strong> Enter <strong>Units per Box</strong> for this item before using box conversion (or enter Total Pieces directly).
+                </div>
+                <div class="inline-box-setup">
+                  <input type="number" id="spd-quick-box-input" min="1" step="1" placeholder="Pcs/Box" style="width:95px;" />
+                  <button type="button" id="spd-quick-box-btn" class="btn btn-sm btn-warning">Save Units/Box</button>
+                </div>
+              </div>
+
+              <div class="form-row box-qty-row">
+                <div class="form-group">
+                  <label for="spd-boxes-input">Full Boxes</label>
+                  <input type="number" id="spd-boxes-input" min="0" step="1" placeholder="0" />
+                </div>
+                <div class="form-group">
+                  <label for="spd-loose-input">Loose Pieces</label>
+                  <input type="number" id="spd-loose-input" min="0" step="1" placeholder="0" />
+                </div>
+                <div class="form-group">
+                  <label for="spd-qty-input">4. Total Pieces OUT *</label>
+                  <input type="number" id="spd-qty-input" min="1" step="1" placeholder="Total Pcs" />
+                </div>
+                <div class="form-group flex-2">
+                  <label>Packing Conversion Preview</label>
+                  <div id="spd-qty-formula" class="stat-pill text-sm">Enter boxes/loose or total pieces</div>
+                </div>
+              </div>
+
+              <button type="button" id="spd-add-item-btn" class="btn btn-outline btn-block">+ Add Product to Issue Note</button>
+
+              <div class="divider"></div>
+
+              <h4>Items to Issue</h4>
+              <div class="table-responsive">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Product</th>
+                      <th class="num">Retail</th>
+                      <th class="num">Cost / Pc</th>
+                      <th class="num">Units/Box</th>
+                      <th class="num">Full Boxes</th>
+                      <th class="num">Loose Pcs</th>
+                      <th class="num">Total Pcs</th>
+                      <th class="num">Line Amt</th>
+                      <th class="num">Stock</th>
+                      <th class="num">Rem.</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="spd-cart-tbody">
+                    <tr><td colspan="11" class="text-center text-muted">No products added yet.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="form-group mt-1">
+                <label for="spd-notes">Notes (Optional)</label>
+                <input type="text" id="spd-notes" placeholder="Route, territory, or remarks..." />
+              </div>
+
+              <div class="box-summary-grid">
+                <div class="box-stat-card">
+                  <span>Product Lines</span>
+                  <strong id="spd-total-lines">0</strong>
+                </div>
+                <div class="box-stat-card box-stat-primary">
+                  <span>Total Full Boxes (Load)</span>
+                  <strong id="spd-total-boxes">0</strong>
+                </div>
+                <div class="box-stat-card">
+                  <span>Total Pieces OUT (-)</span>
+                  <strong id="spd-total-qty">0</strong>
+                </div>
+                <div class="box-stat-card">
+                  <span>Total Dispatch Amount</span>
+                  <strong id="spd-total-amount">Rs. 0.00</strong>
+                </div>
+              </div>
+
+              <div class="form-group mt-1">
+                <label>Dispatch Print Format (2 Copies: Office Without Cost + Salesperson With Cost)</label>
+                <div class="print-mode-switch print-mode-switch-3" role="group" aria-label="Salesperson Dispatch Print Format">
+                  <button type="button" id="spd-mode-a4-btn" class="print-mode-btn active" data-print-target="spd" data-print-mode="a4">Full A4</button>
+                  <button type="button" id="spd-mode-thermal-a4-btn" class="print-mode-btn" data-print-target="spd" data-print-mode="thermal_a4">Thermal on A4 (2-Up)</button>
+                  <button type="button" id="spd-mode-thermal-btn" class="print-mode-btn" data-print-target="spd" data-print-mode="thermal">80mm Roll (2 Copies)</button>
+                </div>
+                <small class="text-muted">Use <strong>Thermal on A4 (2-Up)</strong> for Epson L3210 / A4 printers (Office Copy without cost + Salesperson Copy with cost side-by-side on 1 A4 sheet).</small>
+              </div>
+
+              <div class="summary-bar mt-1">
+                <span class="text-sm text-muted">Stock deducts by Total Pieces. Dispatch Cost multiplies by Pieces (no discounts).</span>
+                <button type="button" id="spd-confirm-btn" class="btn btn-primary btn-lg">Confirm &amp; Issue Stock OUT</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3>Salesperson Dispatch &amp; Purchased Account History</h3>
+                <div class="toolbar-actions" style="flex-wrap:wrap;gap:8px;">
+                  <select id="spd-history-sp-filter" class="input-sm" aria-label="Filter by Salesperson"></select>
+                  <input type="search" id="spd-history-search" class="input-sm" placeholder="Search Ref, Invoice, or Name..." />
+                </div>
+              </div>
+              <div id="spd-account-summary" class="box-summary-grid" style="margin-bottom:14px;"></div>
+              <div class="table-responsive">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Reference No</th>
+                      <th>Date/Time</th>
+                      <th>Salesperson</th>
+                      <th class="num">Total Qty</th>
+                      <th class="num">Total Amount</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="spd-history-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             10A. SALESPERSON INVOICE HISTORY (Auto-Linked + Manual Dispatches)
+             =============================================================== -->
+        <section id="view-salesperson-invoices" class="view">
+          <div class="alert alert-info">
+            <div>
+              <strong>Salesperson Invoice History:</strong> Every invoice automatically generated from <strong>Customer Billing</strong> for an assigned salesperson (such as <strong>Mr. Riyas SP-001</strong>) and manual salesperson dispatches appear here. Warehouse stock is deducted <strong>only once</strong> per transaction.
+            </div>
+          </div>
+
+          <div id="sp-inv-summary" class="box-summary-grid" style="margin-bottom:14px;"></div>
+
+          <div class="toolbar">
+            <div class="toolbar-filters">
+              <input type="search" id="sp-inv-search" class="input-search" placeholder="Search SD Ref, Invoice Ref, Customer, Product..." />
+              <select id="sp-inv-sp-filter" aria-label="Filter by Salesperson">
+                <option value="all">All Salespeople</option>
+              </select>
+              <select id="sp-inv-cust-filter" aria-label="Filter by Customer">
+                <option value="all">All Customers</option>
+              </select>
+              <select id="sp-inv-source-filter" aria-label="Filter by Source">
+                <option value="all">All Sources</option>
+                <option value="CUSTOMER_INVOICE">Auto from Customer Invoice</option>
+                <option value="MANUAL">Manual Salesperson Dispatch</option>
+              </select>
+              <select id="sp-inv-status-filter" aria-label="Filter by Status">
+                <option value="all">All Statuses</option>
+                <option value="ACTIVE">Active Only</option>
+                <option value="CANCELLED">Cancelled Only</option>
+              </select>
+              <input type="date" id="sp-inv-date-from" title="From Date" />
+              <input type="date" id="sp-inv-date-to" title="To Date" />
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Dispatch Invoice Ref</th>
+                    <th>Original Customer Invoice</th>
+                    <th>Date / Time</th>
+                    <th>Salesperson</th>
+                    <th>Customer</th>
+                    <th>Product Details</th>
+                    <th class="num">Full Boxes</th>
+                    <th class="num">Loose Pcs</th>
+                    <th class="num">Total Pcs</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="sp-inv-history-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             10B. SALESPERSON RETURNS VIEW (Goods IN from Salesperson + History)
+             =============================================================== -->
+        <section id="view-salesperson-returns" class="view">
+          <div class="alert alert-info">
+            <div>
+              <strong>Salesperson Returns (Goods IN to Warehouse):</strong> Only inspected <strong>Good / Resalable</strong> quantities that are approved increase Warehouse Available Stock. Damaged, Defective, and Pending Inspection units remain separated.
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3 id="sr-form-title">New Salesperson Return</h3>
+              <button type="button" id="sr-reset-form-btn" class="btn btn-ghost btn-sm">Clear Form</button>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="sr-salesperson-select">1. Select Salesperson *</label>
+                <select id="sr-salesperson-select"></select>
+              </div>
+              <div class="form-group flex-2">
+                <label for="sr-dispatch-select">2. Return Mode / Original Dispatch Reference</label>
+                <select id="sr-dispatch-select"></select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="sr-reason-input">Return Reason *</label>
+                <input type="text" id="sr-reason-input" placeholder="e.g. Unsold route stock, old stock return, damaged in transit" />
+              </div>
+              <div class="form-group">
+                <label for="sr-notes-input">Additional Notes</label>
+                <input type="text" id="sr-notes-input" placeholder="Optional inspection or driver notes" />
+              </div>
+            </div>
+
+            <div id="sr-direct-picker" class="hidden" style="background:var(--subtle-surface,#F8FAFC);border:1px solid var(--border,#DCE2EA);border-radius:10px;padding:12px;margin-top:8px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                <strong style="color:var(--navy);font-size:13.5px;">Add Returned Product Items (Item-wise under Salesperson — No Invoice/Dispatch Needed)</strong>
+                <span class="text-sm text-muted">Pick item just like billing, enter quantities by condition, and click Add</span>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="sr-category-select">Category</label>
+                  <select id="sr-category-select"></select>
+                </div>
+                <div class="form-group flex-2">
+                  <label for="sr-product-search">Select Product (Name, Retail, or Code) *</label>
+                  <div class="searchable-select" id="sr-product-combobox">
+                    <div class="searchable-input-wrap">
+                      <input type="text" id="sr-product-search" class="searchable-input" autocomplete="off" placeholder="Click or type e.g. EX 120P, Rs. 165, ABI-071..." />
+                      <button type="button" id="sr-product-clear-btn" class="searchable-clear-btn" title="Clear search &amp; show all" aria-label="Clear search">&times;</button>
+                      <button type="button" id="sr-product-toggle-btn" class="searchable-toggle-btn" title="Open product dropdown" aria-label="Toggle product dropdown">&#9662;</button>
+                    </div>
+                    <div id="sr-product-dropdown" class="searchable-dropdown hidden" role="listbox"></div>
+                    <select id="sr-product-select" class="sr-only-select" aria-hidden="true" tabindex="-1"></select>
+                  </div>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="sr-add-good-input">Good (IN) Pcs</label>
+                  <input type="number" id="sr-add-good-input" min="0" step="1" value="0" placeholder="0" />
+                </div>
+                <div class="form-group">
+                  <label for="sr-add-dmg-input">Damaged Pcs</label>
+                  <input type="number" id="sr-add-dmg-input" min="0" step="1" value="0" placeholder="0" />
+                </div>
+                <div class="form-group">
+                  <label for="sr-add-def-input">Defective Pcs</label>
+                  <input type="number" id="sr-add-def-input" min="0" step="1" value="0" placeholder="0" />
+                </div>
+                <div class="form-group">
+                  <label for="sr-add-pend-input">Pending Insp. Pcs</label>
+                  <input type="number" id="sr-add-pend-input" min="0" step="1" value="0" placeholder="0" />
+                </div>
+                <div class="form-group" style="display:flex;align-items:flex-end;">
+                  <button type="button" id="sr-add-direct-item-btn" class="btn btn-primary btn-block">+ Add Product</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="table-responsive mt-1">
+              <table class="data-table return-entry-table">
+                <thead>
+                  <tr>
+                    <th>Product</th>
+                    <th class="num">Orig. Dispatched</th>
+                    <th class="num">Prev. Returned</th>
+                    <th class="num">Remaining</th>
+                    <th class="num">Good (IN)</th>
+                    <th class="num">Damaged</th>
+                    <th class="num">Defective</th>
+                    <th class="num">Pending Insp.</th>
+                    <th class="num">Total Ret.</th>
+                  </tr>
+                </thead>
+                <tbody id="sr-items-tbody">
+                  <tr><td colspan="9" class="text-center text-muted">Select a salesperson and original dispatch reference above.</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="summary-bar mt-1">
+              <div class="return-live-totals">
+                <span>Returning: <strong id="sr-tot-ret">0</strong></span>
+                <span class="text-success">Good (IN): <strong id="sr-tot-good">0</strong></span>
+                <span class="text-danger">Damaged: <strong id="sr-tot-dmg">0</strong></span>
+                <span class="text-warning">Defective: <strong id="sr-tot-def">0</strong></span>
+                <span class="text-muted">Pending: <strong id="sr-tot-pend">0</strong></span>
+              </div>
+              <div class="toolbar-actions">
+                <button type="button" id="sr-save-draft-btn" class="btn btn-outline">Save Draft</button>
+                <button type="button" id="sr-submit-pending-btn" class="btn btn-warning">Submit Pending Inspection</button>
+                <button type="button" id="sr-approve-now-btn" class="btn btn-primary">Receive &amp; Approve (Stock IN)</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Salesperson Return History</h3>
+            </div>
+            <div class="toolbar">
+              <div class="toolbar-filters">
+                <input type="search" id="sr-history-search" class="input-search" placeholder="Search Return Ref, Dispatch, Reason..." />
+                <select id="sr-sp-filter"></select>
+                <select id="sr-product-filter"></select>
+                <select id="sr-status-filter">
+                  <option value="all">All Statuses</option>
+                  <option value="DRAFT">Draft</option>
+                  <option value="PENDING_INSPECTION">Pending Inspection</option>
+                  <option value="PARTIALLY_APPROVED">Partially Approved</option>
+                  <option value="APPROVED">Approved</option>
+                  <option value="REJECTED">Rejected</option>
+                  <option value="CANCELLED">Cancelled</option>
+                </select>
+                <input type="date" id="sr-date-from" title="From Date" />
+                <input type="date" id="sr-date-to" title="To Date" />
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Return Ref</th>
+                    <th>Date/Time</th>
+                    <th>Salesperson</th>
+                    <th>Orig Dispatch</th>
+                    <th class="num">Ret.</th>
+                    <th class="num">Good (IN)</th>
+                    <th class="num">Dmg</th>
+                    <th class="num">Def</th>
+                    <th class="num">Pend</th>
+                    <th>Reason</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="sr-history-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             10C. CUSTOMER RETURNS VIEW (Goods IN from Customer + Settlements)
+             =============================================================== -->
+        <section id="view-customer-returns" class="view">
+          <div class="alert alert-info">
+            <div>
+              <strong>Customer Returns (Goods IN to Warehouse):</strong> Linked strictly to an original finalized invoice (without altering original invoice totals). Only approved <strong>Good / Resalable</strong> units increase Available Warehouse Stock.
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3 id="cr-form-title">New Customer Return</h3>
+              <button type="button" id="cr-reset-form-btn" class="btn btn-ghost btn-sm">Clear Form</button>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="cr-customer-select">1. Select Customer</label>
+                <select id="cr-customer-select"></select>
+              </div>
+              <div class="form-group flex-2">
+                <label for="cr-invoice-select">2. Select Original Finalized Invoice</label>
+                <select id="cr-invoice-select"></select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="cr-reason-input">Return Reason *</label>
+                <input type="text" id="cr-reason-input" placeholder="e.g. Over-ordered, print defect, wrong ruling" />
+              </div>
+              <div class="form-group">
+                <label for="cr-notes-input">Additional Notes</label>
+                <input type="text" id="cr-notes-input" placeholder="Optional customer / warehouse notes" />
+              </div>
+            </div>
+
+            <div class="table-responsive mt-1">
+              <table class="data-table return-entry-table">
+                <thead>
+                  <tr>
+                    <th>Product</th>
+                    <th class="num">Net Unit Price</th>
+                    <th class="num">Orig. Inv.</th>
+                    <th class="num">Prev. Ret.</th>
+                    <th class="num">Remaining</th>
+                    <th class="num">Good (IN)</th>
+                    <th class="num">Damaged</th>
+                    <th class="num">Defective</th>
+                    <th class="num">Pending Insp.</th>
+                    <th class="num">Total Ret.</th>
+                  </tr>
+                </thead>
+                <tbody id="cr-items-tbody">
+                  <tr><td colspan="10" class="text-center text-muted">Select a customer and finalized invoice above.</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="summary-bar mt-1">
+              <div class="return-live-totals">
+                <span>Returning: <strong id="cr-tot-ret">0</strong></span>
+                <span class="text-success">Good (IN): <strong id="cr-tot-good">0</strong></span>
+                <span class="text-danger">Damaged: <strong id="cr-tot-dmg">0</strong></span>
+                <span class="text-warning">Defective: <strong id="cr-tot-def">0</strong></span>
+                <span class="text-muted">Pending: <strong id="cr-tot-pend">0</strong></span>
+                <span class="text-navy">Est. Accepted Value: <strong id="cr-tot-val">Rs. 0.00</strong></span>
+              </div>
+              <div class="toolbar-actions">
+                <button type="button" id="cr-save-draft-btn" class="btn btn-outline">Save Draft</button>
+                <button type="button" id="cr-submit-pending-btn" class="btn btn-warning">Submit Pending Inspection</button>
+                <button type="button" id="cr-approve-now-btn" class="btn btn-primary">Receive &amp; Approve (Stock IN)</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Customer Return History &amp; Credit Notes / Refunds</h3>
+            </div>
+            <div class="toolbar">
+              <div class="toolbar-filters">
+                <input type="search" id="cr-history-search" class="input-search" placeholder="Search Return Ref, Invoice, Reason..." />
+                <select id="cr-cust-filter"></select>
+                <select id="cr-product-filter"></select>
+                <select id="cr-status-filter">
+                  <option value="all">All Statuses</option>
+                  <option value="DRAFT">Draft</option>
+                  <option value="PENDING_INSPECTION">Pending Inspection</option>
+                  <option value="PARTIALLY_APPROVED">Partially Approved</option>
+                  <option value="APPROVED">Approved</option>
+                  <option value="REJECTED">Rejected</option>
+                  <option value="CANCELLED">Cancelled</option>
+                </select>
+                <input type="date" id="cr-date-from" title="From Date" />
+                <input type="date" id="cr-date-to" title="To Date" />
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Return Ref</th>
+                    <th>Date/Time</th>
+                    <th>Customer</th>
+                    <th>Orig Invoice</th>
+                    <th class="num">Ret / Good (IN)</th>
+                    <th class="num">Dmg / Def / Pend</th>
+                    <th class="num">Eligible / Settled</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="cr-history-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             11. REPORTS VIEW (All Inventory, Billing, Dispatch & Returns Reports)
+             =============================================================== -->
+        <section id="view-reports" class="view">
+          <div class="card">
+            <div class="report-controls">
+              <div class="form-group">
+                <label for="rep-type-select">Report Type</label>
+                <select id="rep-type-select">
+                  <option value="current_stock">1. Current Stock Report</option>
+                  <option value="category_stock">2. Category-wise Stock Report</option>
+                  <option value="low_stock">3. Low-Stock Report</option>
+                  <option value="out_of_stock">4. Out-of-Stock Report</option>
+                  <option value="factory_dispatch">5. Factory Dispatch Report (Stock IN)</option>
+                  <option value="customer_invoice">6. Customer Invoice Report (Stock OUT)</option>
+                  <option value="cancelled_invoice">7. Cancelled Invoice Report (Reversal IN)</option>
+                  <option value="salesperson_dispatch">8. Salesperson Dispatch Report (Stock OUT)</option>
+                  <option value="stock_movement">9. Date-wise Stock Movement Report (IN / OUT)</option>
+                  <option value="salesperson_returns">10. Salesperson Returns Report</option>
+                  <option value="customer_returns">11. Customer Returns Report</option>
+                  <option value="product_returns">12. Product-wise Returns Report</option>
+                  <option value="damaged_defective_goods">13. Damaged &amp; Defective Goods Report</option>
+                  <option value="pending_inspection_returns">14. Pending Inspection Report</option>
+                  <option value="approved_returns">15. Approved Returns Report</option>
+                  <option value="return_value_report">16. Return Value &amp; Settlements Report</option>
+                  <option value="datewise_returns">17. Date-wise Return Report</option>
+                  <option value="salesperson_sales">18. Salesperson Sales Report (Customer Invoices)</option>
+                  <option value="salesperson_customer_sales">19. Salesperson Customer-wise Sales Report</option>
+                  <option value="salesperson_stock">20. Salesperson Held Stock Report</option>
+                  <option value="salesperson_summary">21. Salesperson Summary &amp; Product Breakdown (No Double-Count)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="rep-return-status-filter">Return Status</label>
+                <select id="rep-return-status-filter">
+                  <option value="all">All Return Statuses</option>
+                  <option value="DRAFT">Draft</option>
+                  <option value="PENDING_INSPECTION">Pending Inspection</option>
+                  <option value="PARTIALLY_APPROVED">Partially Approved</option>
+                  <option value="APPROVED">Approved</option>
+                  <option value="REJECTED">Rejected</option>
+                  <option value="CANCELLED">Cancelled</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="rep-date-from">From Date</label>
+                <input type="date" id="rep-date-from" />
+              </div>
+              <div class="form-group">
+                <label for="rep-date-to">To Date</label>
+                <input type="date" id="rep-date-to" />
+              </div>
+              <div class="form-group">
+                <label for="rep-category-filter">Category</label>
+                <select id="rep-category-filter"></select>
+              </div>
+              <div class="form-group">
+                <label for="rep-product-filter">Product</label>
+                <select id="rep-product-filter"></select>
+              </div>
+              <div class="form-group">
+                <label for="rep-customer-filter">Customer</label>
+                <select id="rep-customer-filter"></select>
+              </div>
+              <div class="form-group">
+                <label for="rep-salesperson-filter">Salesperson</label>
+                <select id="rep-salesperson-filter"></select>
+              </div>
+            </div>
+
+            <div class="report-actions">
+              <button type="button" id="rep-generate-btn" class="btn btn-primary">Generate Report</button>
+              <button type="button" id="rep-export-pdf-btn" class="btn btn-outline">Export PDF</button>
+              <button type="button" id="rep-export-excel-btn" class="btn btn-outline">Export Excel (.xlsx)</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3 id="rep-result-title">Current Stock Report</h3>
+              <span id="rep-result-meta" class="text-muted text-sm"></span>
+            </div>
+            <div id="rep-summary-strip" class="rep-summary-strip"></div>
+            <div class="table-responsive">
+              <table class="data-table" id="rep-table">
+                <thead id="rep-thead"></thead>
+                <tbody id="rep-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             12. SETTINGS VIEW
+             =============================================================== -->
+        <section id="view-settings" class="view">
+          <div class="two-col-grid">
+            <div class="card">
+              <div class="card-header">
+                <h3>Company &amp; Invoice Branding</h3>
+              </div>
+              <form id="company-settings-form">
+                <div class="form-group">
+                  <label for="set-company-name">Company Name</label>
+                  <input type="text" id="set-company-name" required />
+                </div>
+                <div class="form-group">
+                  <label for="set-company-address">Official Address</label>
+                  <textarea id="set-company-address" rows="2" required></textarea>
+                </div>
+                <div class="form-group">
+                  <label for="set-company-phones">Contact Numbers</label>
+                  <input type="text" id="set-company-phones" required />
+                </div>
+                <div class="form-group">
+                  <label for="set-first-discount">Default First Discount (%)</label>
+                  <input type="number" id="set-first-discount" min="0" max="100" step="0.01" required />
+                </div>
+                <div class="form-group">
+                  <label for="set-logo-upload">Upload Company Logo (PNG / JPG)</label>
+                  <div class="logo-upload-row">
+                    <img id="set-logo-preview" alt="Company Logo Preview" class="settings-logo-preview hidden" />
+                    <div>
+                      <input type="file" id="set-logo-upload" accept="image/png,image/jpeg,image/webp" />
+                      <button type="button" id="set-reset-logo-btn" class="btn btn-ghost btn-sm mt-half">Remove Logo</button>
+                    </div>
+                  </div>
+                </div>
+                <button type="submit" id="save-settings-btn" class="btn btn-primary">Save Company Settings</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3>Color Theme Interface</h3>
+                <span class="badge badge-navy" id="active-theme-badge">ATASO Navy &amp; Red</span>
+              </div>
+              <p class="text-sm text-muted">
+                Choose the ERP visual theme for this device. Default is ATASO Corporate (Primary Navy <code>#172B4D</code> &amp; ATASO Red <code>#E51E2A</code>).
+              </p>
+              <div class="theme-grid mt-1">
+                <button type="button" class="theme-card-btn active" data-theme-pick="ataso">
+                  <div class="theme-preview-bar">
+                    <span style="flex:2;background:#172B4D;"></span>
+                    <span style="flex:1;background:#E51E2A;"></span>
+                    <span style="flex:2;background:#F1F3F6;"></span>
+                  </div>
+                  <strong>ATASO Navy</strong>
+                  <small class="text-muted">Default Navy &amp; Red</small>
+                </button>
+                <button type="button" class="theme-card-btn" data-theme-pick="white">
+                  <div class="theme-preview-bar">
+                    <span style="flex:2;background:#FFFFFF;"></span>
+                    <span style="flex:1;background:#E51E2A;"></span>
+                    <span style="flex:2;background:#F8FAFC;"></span>
+                  </div>
+                  <strong>White</strong>
+                  <small class="text-muted">Clean Light White</small>
+                </button>
+                <button type="button" class="theme-card-btn" data-theme-pick="black">
+                  <div class="theme-preview-bar">
+                    <span style="flex:2;background:#000000;"></span>
+                    <span style="flex:1;background:#E51E2A;"></span>
+                    <span style="flex:2;background:#131720;"></span>
+                  </div>
+                  <strong>Black</strong>
+                  <small class="text-muted">High-Contrast Dark</small>
+                </button>
+                <button type="button" class="theme-card-btn" data-theme-pick="gray">
+                  <div class="theme-preview-bar">
+                    <span style="flex:2;background:#374151;"></span>
+                    <span style="flex:1;background:#E51E2A;"></span>
+                    <span style="flex:2;background:#D8DDE5;"></span>
+                  </div>
+                  <strong>Gray</strong>
+                  <small class="text-muted">Charcoal Slate</small>
+                </button>
+              </div>
+              <div class="divider"></div>
+              <div class="card-header">
+                <h3>Account &amp; Role Access</h3>
+                <span class="badge badge-navy" id="settings-role-badge">Role</span>
+              </div>
+              <p class="text-sm text-muted" id="settings-account-summary">
+                Signed in with Supabase Authentication &amp; PostgreSQL Row Level Security.
+              </p>
+              <div class="toolbar-actions mt-1">
+                <button type="button" id="open-change-password-btn" class="btn btn-outline">Change My PIN / Password</button>
+                <button type="button" id="settings-open-um-btn" class="btn btn-primary hidden" data-quick-nav="user-management">Open User Management</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Supabase Realtime &amp; Cloud Sync</h3>
+              <span class="badge badge-success" id="storage-usage-badge">Supabase Connected</span>
+            </div>
+            <p class="text-sm text-muted">
+              Connected to <code>itawlewzjqxfilgvmlqa.supabase.co</code> with authenticated Row Level Security &amp; Realtime subscriptions.
+            </p>
+            <div class="toolbar-actions mt-1">
+              <button type="button" id="export-backup-btn" class="btn btn-primary">Download Database Snapshot (.json)</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             16. USER MANAGEMENT & SECURITY MONITOR (OWNER / SUPER ADMIN ONLY)
+             =============================================================== -->
+        <section id="view-user-management" class="view">
+          <div class="um-tabs" role="tablist" aria-label="User Management Sections">
+            <button type="button" class="um-tab-btn active" data-um-tab="users">Users &amp; Permissions</button>
+            <button type="button" class="um-tab-btn" data-um-tab="roles">User Roles &amp; Templates</button>
+            <button type="button" class="um-tab-btn" data-um-tab="security">Login Activity &amp; Sessions</button>
+          </div>
+
+          <!-- Tab 1: Users -->
+          <div id="um-panel-users" class="um-panel active">
+            <div class="kpi-grid um-kpi-grid">
+              <div class="kpi-card">
+                <span class="kpi-label">All Users</span>
+                <strong class="kpi-value" id="um-kpi-total">0</strong>
+              </div>
+              <div class="kpi-card kpi-accent">
+                <span class="kpi-label">Active Users</span>
+                <strong class="kpi-value" id="um-kpi-active">0</strong>
+              </div>
+              <div class="kpi-card kpi-warning">
+                <span class="kpi-label">Deactivated</span>
+                <strong class="kpi-value" id="um-kpi-deactivated">0</strong>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label">Active Sessions Now</span>
+                <strong class="kpi-value" id="um-kpi-sessions">0</strong>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>ERP User Accounts</h3>
+                  <p class="text-sm text-muted" style="margin:2px 0 0;">Original Owner / Super Admin is permanently protected from deletion or demotion</p>
+                </div>
+                <div class="toolbar-actions" style="width:auto;">
+                  <button type="button" id="um-add-user-btn" class="btn btn-primary">+ Add New User</button>
+                </div>
+              </div>
+
+              <div class="toolbar">
+                <div class="toolbar-filters">
+                  <input type="search" id="um-user-search" placeholder="Search name, username, role or email..." />
+                  <select id="um-user-status-filter">
+                    <option value="all">All Users</option>
+                    <option value="active">Active Users</option>
+                    <option value="deactivated">Deactivated Users</option>
+                    <option value="removed">Removed Users (Historical)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="table-responsive">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Full Name &amp; Username</th>
+                      <th>Role Tier &amp; Label</th>
+                      <th>Module Access</th>
+                      <th>Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="um-users-tbody">
+                    <tr><td colspan="5" class="text-center text-muted">Loading user accounts...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 2: Custom Roles & Templates -->
+          <div id="um-panel-roles" class="um-panel hidden">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Role Tiers &amp; Custom Role Templates</h3>
+                  <p class="text-sm text-muted" style="margin:2px 0 0;">Reusable templates for View-Only, Custom Role &amp; Limited Access users</p>
+                </div>
+                <button type="button" id="um-add-role-btn" class="btn btn-primary">+ Create Custom Role</button>
+              </div>
+              <div class="table-responsive">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Role Name</th>
+                      <th>Base Role Type</th>
+                      <th>Description</th>
+                      <th>Permitted Modules</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="um-roles-tbody">
+                    <tr><td colspan="5" class="text-center text-muted">Loading role templates...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 3: Login Activity, Devices & Sessions -->
+          <div id="um-panel-security" class="um-panel hidden">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Last Access &amp; Security Activity Monitor</h3>
+                  <p class="text-sm text-muted" style="margin:2px 0 0;">Server-timestamped logins, failed attempts, new devices, permission changes &amp; active sessions</p>
+                </div>
+                <div class="toolbar-actions" style="width:auto;">
+                  <span class="badge badge-info" id="sec-current-session-badge">Checking Session...</span>
+                  <button type="button" id="sec-refresh-btn" class="btn btn-sm btn-outline">Refresh Activity</button>
+                </div>
+              </div>
+
+              <div id="sec-new-device-alert" class="alert alert-warning text-sm hidden"></div>
+
+              <h4>Last Access Information</h4>
+              <div class="sec-last-access-grid">
+                <div class="sec-info-tile">
+                  <span>Last Logged-In User</span>
+                  <strong id="sec-last-user">-</strong>
+                  <small id="sec-last-account" class="text-muted">-</small>
+                </div>
+                <div class="sec-info-tile">
+                  <span>Last Login Date &amp; Time</span>
+                  <strong id="sec-last-datetime">-</strong>
+                  <small class="text-muted">Server Time (Colombo)</small>
+                </div>
+                <div class="sec-info-tile">
+                  <span>Device Used</span>
+                  <strong id="sec-last-device">-</strong>
+                  <small id="sec-last-model" class="text-muted">-</small>
+                </div>
+                <div class="sec-info-tile">
+                  <span>Browser &amp; OS</span>
+                  <strong id="sec-last-browser">-</strong>
+                  <small id="sec-last-os" class="text-muted">-</small>
+                </div>
+                <div class="sec-info-tile">
+                  <span>Current Session Status</span>
+                  <strong id="sec-last-status">-</strong>
+                  <small id="sec-last-session-code" class="text-muted">-</small>
+                </div>
+                <div class="sec-info-tile">
+                  <span>Previous Login Info</span>
+                  <strong id="sec-prev-access">-</strong>
+                  <small id="sec-prev-device" class="text-muted">-</small>
+                </div>
+              </div>
+
+              <div class="divider"></div>
+
+              <h4>Active &amp; Recent Device Sessions</h4>
+              <div class="table-responsive">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Session ID</th>
+                      <th>User</th>
+                      <th>Device &amp; Model</th>
+                      <th>OS / Browser</th>
+                      <th>Started</th>
+                      <th>Last Active</th>
+                      <th>Status</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sec-sessions-tbody">
+                    <tr><td colspan="8" class="text-center text-muted">Loading device sessions...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="divider"></div>
+
+              <h4>Security &amp; Login Activity History</h4>
+              <div class="toolbar">
+                <div class="toolbar-filters">
+                  <input type="search" id="sec-history-search" placeholder="Search user, device, OS, browser, session..." />
+                  <select id="sec-user-filter">
+                    <option value="all">All Users</option>
+                  </select>
+                  <select id="sec-event-filter">
+                    <option value="all">All Events</option>
+                    <option value="LOGIN_SUCCESS">Successful Logins</option>
+                    <option value="LOGIN_FAILED">Failed Login Attempts</option>
+                    <option value="LOGOUT">Logouts</option>
+                    <option value="SESSION_EXPIRED">Session Expired</option>
+                    <option value="SESSION_REVOKED">Session Revoked</option>
+                    <option value="NEW_DEVICE_ALERT">New Device Alerts</option>
+                    <option value="PERMISSIONS_CHANGED">Permission Changes</option>
+                    <option value="USER_CREATED">User Created</option>
+                    <option value="USER_DEACTIVATED">User Deactivated</option>
+                    <option value="USER_REACTIVATED">User Reactivated</option>
+                    <option value="USER_REMOVED">User Removed</option>
+                    <option value="PASSWORD_CHANGED">Password Changed</option>
+                  </select>
+                  <input type="date" id="sec-date-from" aria-label="Security History From Date" />
+                  <input type="date" id="sec-date-to" aria-label="Security History To Date" />
+                </div>
+              </div>
+              <div class="table-responsive">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Event ID</th>
+                      <th>Date &amp; Time</th>
+                      <th>Event</th>
+                      <th>Status</th>
+                      <th>User</th>
+                      <th>Device &amp; Model</th>
+                      <th>OS &amp; Browser</th>
+                      <th>Session ID</th>
+                      <th>Details</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sec-activity-tbody">
+                    <tr><td colspan="9" class="text-center text-muted">Loading security history...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Notifications Centre & Permanent Activity Log (Main ERP Only) -->
+        <section id="view-notifications" class="view">
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <span class="kpi-label">Unread Alerts</span>
+              <strong id="notif-kpi-unread" class="kpi-value">0</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Activity Log Records</span>
+              <strong id="notif-kpi-total" class="kpi-value">0</strong>
+            </div>
+            <div class="kpi-card kpi-warning">
+              <span class="kpi-label">Low-Stock Alerts</span>
+              <strong id="notif-kpi-low-stock" class="kpi-value">0</strong>
+            </div>
+            <div class="kpi-card kpi-info">
+              <span class="kpi-label">Owner / Security Events</span>
+              <strong id="notif-kpi-owner" class="kpi-value">0</strong>
+            </div>
+          </div>
+
+          <!-- Push Notifications, Ringtone & 2-Hour Low-Stock Monitor Bar (Owner / Super Admin Only) -->
+          <div class="notif-push-banner">
+            <div style="flex:1 1 320px;min-width:0;">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+                <strong style="color:var(--navy);font-size:15px;">Super Admin Push Alerts &amp; Ringtone (All Owner Devices)</strong>
+                <span id="notif-push-status-badge" class="badge badge-neutral">Checking...</span>
+                <span id="notif-sound-badge" class="badge badge-info">Ringtone: ON</span>
+              </div>
+              <div id="notif-push-status-desc" class="text-sm text-muted">
+                Enable push notifications on each of your Owner devices (iPhone, Android, PC) to receive Main ERP alerts with ringtone &amp; system sound—strictly for Owner / Super Admin only.
+              </div>
+              <div id="notif-low-stock-schedule-meta" class="text-sm text-muted" style="margin-top:4px;">
+                2-Hour Low-Stock Monitor: Waiting for status...
+              </div>
+              <div id="notif-devices-list" class="text-sm text-muted" style="margin-top:6px;"></div>
+            </div>
+            <div class="notif-push-banner-actions">
+              <button type="button" id="notif-enable-push-btn" class="btn btn-primary btn-sm">Enable Device Push</button>
+              <button type="button" id="notif-disable-push-btn" class="btn btn-outline btn-sm hidden">Disable Device Push</button>
+              <button type="button" id="notif-sound-toggle-btn" class="btn btn-outline btn-sm">Ringtone: ON</button>
+              <button type="button" id="notif-test-sound-btn" class="btn btn-outline btn-sm">Play Ringtone</button>
+              <button type="button" id="notif-test-push-btn" class="btn btn-outline btn-sm">Send Test Alert</button>
+              <button type="button" id="notif-test-lock-push-btn" class="btn btn-outline btn-sm">Lock Screen Test (5s)</button>
+              <button type="button" id="notif-run-low-stock-btn" class="btn btn-outline btn-sm hidden">Run Low-Stock Check Now</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Centralized Notification Centre &amp; Permanent Activity Log</h3>
+                <span class="text-sm text-muted">Main ATASO BOOK INDUSTRIES ERP events only (Stock, Billing, Dispatches, Returns, Login &amp; Security)</span>
+              </div>
+              <div class="header-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" id="notif-mark-all-read-btn" class="btn btn-outline btn-sm">Mark All Read</button>
+              </div>
+            </div>
+
+            <div class="toolbar">
+              <div class="toolbar-filters">
+                <input type="text" id="notif-search-input" class="input-search" placeholder="Search title, message, reference or actor..." style="min-width:220px;flex:1 1 220px;" />
+                <select id="notif-category-filter" class="input-filter">
+                  <option value="ALL">All Categories</option>
+                  <option value="FACTORY_DISPATCH">Factory Dispatch</option>
+                  <option value="WAREHOUSE_STOCK">Warehouse Stock</option>
+                  <option value="LOW_STOCK">Low-Stock Alerts</option>
+                  <option value="STOCK_ADJUSTMENT">Stock Adjustments</option>
+                  <option value="SALESPERSON_DISPATCH">Salesperson Dispatch</option>
+                  <option value="CUSTOMER_BILLING">Customer Billing</option>
+                  <option value="CUSTOMER_RETURN">Customer Returns</option>
+                  <option value="SALESPERSON_RETURN">Salesperson Returns</option>
+                  <option value="INVOICE_CANCELLATION">Invoice Cancellations</option>
+                  <option value="STOCK_REVERSAL">Stock Reversals</option>
+                  <option value="DASHBOARD">Dashboard</option>
+                  <option value="USER_LOGIN_LOGOUT" data-owner-only="1">User Login &amp; Logout (Owner)</option>
+                  <option value="USER_MANAGEMENT" data-owner-only="1">User Management &amp; Permissions (Owner)</option>
+                  <option value="SECURITY_ALERT" data-owner-only="1">Security Alerts (Owner)</option>
+                  <option value="SYSTEM_ERROR" data-owner-only="1">System Errors (Owner)</option>
+                </select>
+                <select id="notif-severity-filter" class="input-filter">
+                  <option value="ALL">All Severities</option>
+                  <option value="CRITICAL">Critical</option>
+                  <option value="WARNING">Warning</option>
+                  <option value="SUCCESS">Success</option>
+                  <option value="INFO">Info</option>
+                </select>
+                <select id="notif-read-filter" class="input-filter">
+                  <option value="ALL">All Statuses</option>
+                  <option value="UNREAD">Unread Only</option>
+                  <option value="READ">Read Only</option>
+                </select>
+                <input type="date" id="notif-date-from" class="input-filter" title="From Date" />
+                <input type="date" id="notif-date-to" class="input-filter" title="To Date" />
+                <button type="button" id="notif-clear-filters-btn" class="btn btn-outline btn-sm">Clear</button>
+              </div>
+            </div>
+
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Status</th>
+                    <th>Date &amp; Time</th>
+                    <th>Category</th>
+                    <th>Title &amp; Details</th>
+                    <th>Reference</th>
+                    <th>Actor</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="notifications-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Access Denied View (when non-Owner lacks permission for a requested module) -->
+        <section id="view-access-denied" class="view">
+          <div class="card">
+            <div class="alert alert-danger">
+              <div>
+                <strong>Access Denied:</strong> Your account does not have permission to view this ERP module. Contact the Owner / Super Admin if access is needed.
+              </div>
+            </div>
+            <button type="button" id="access-denied-home-btn" class="btn btn-primary">Return to Permitted View</button>
+          </div>
+        </section>
+
+      </main>
+
+      <!-- Mobile Bottom Navigation Bar -->
+      <nav class="mobile-bottom-nav mobile-only" aria-label="Quick Mobile Navigation">
+        <button type="button" class="mb-nav-btn active" data-view="dashboard">
+          <span>&#9638;</span><small>Home</small>
+        </button>
+        <button type="button" class="mb-nav-btn" data-view="stock">
+          <span>&#9783;</span><small>Stock</small>
+        </button>
+        <button type="button" class="mb-nav-btn" data-view="billing">
+          <span>&#9993;</span><small>Billing</small>
+        </button>
+        <button type="button" class="mb-nav-btn" data-view="factory-dispatch">
+          <span>&#10148;</span><small>Dispatch</small>
+        </button>
+        <button type="button" class="mb-nav-btn" id="mobile-more-btn">
+          <span>&#9776;</span><small>More</small>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- Notification Quick Drawer / Popover -->
+  <div id="notif-quick-popover" class="notif-quick-popover hidden" role="dialog" aria-label="Recent Notifications">
+    <div class="notif-popover-header">
+      <strong>Notifications</strong>
+      <div class="notif-popover-actions">
+        <button type="button" id="notif-popover-mark-all-btn" class="notif-popover-link-btn">Mark All Read</button>
+        <button type="button" id="notif-popover-close-btn" class="notif-popover-link-btn" aria-label="Close">&times;</button>
+      </div>
+    </div>
+    <div id="notif-quick-list" class="notif-popover-list"></div>
+    <div class="notif-popover-footer">
+      <span id="notif-popover-summary" class="text-sm text-muted">0 unread</span>
+      <button type="button" id="notif-popover-open-all-btn" class="btn btn-primary btn-sm">Open Notification Centre</button>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       REUSABLE MODAL DIALOG
+       ======================================================================= -->
+  <div id="modal-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div id="modal-dialog" class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="modal-title">Dialog</h3>
+        <button type="button" id="modal-close-btn" class="icon-btn" aria-label="Close">&times;</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Dedicated Print Area (Visible only during window.print() for A4 Invoice / Dispatch Note) -->
+  <div id="print-sheet" class="print-sheet"></div>
+
+  <!-- Mandatory First-Login / Temporary PIN Change Overlay -->
+  <div id="force-password-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-dialog" style="max-width:440px;">
+      <div class="modal-header">
+        <h3>Change Temporary PIN / Password</h3>
+      </div>
+      <div class="modal-body">
+        <div class="alert alert-warning text-sm">
+          <div>Your account uses a temporary PIN/password. Set your own new private PIN/password before entering the ERP.</div>
+        </div>
+        <form id="force-password-form">
+          <div class="form-group">
+            <label for="force-new-pw">New PIN / Password (min 6 characters) *</label>
+            <input type="password" id="force-new-pw" required minlength="6" autocomplete="new-password" />
+          </div>
+          <div class="form-group">
+            <label for="force-confirm-pw">Confirm New PIN / Password *</label>
+            <input type="password" id="force-confirm-pw" required minlength="6" autocomplete="new-password" />
+          </div>
+          <div class="form-actions">
+            <button type="button" id="force-pw-logout-btn" class="btn btn-outline">Sign Out</button>
+            <button type="submit" id="force-pw-save-btn" class="btn btn-primary">Update &amp; Continue</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js?v=20261219-2"></script>
+</body>
+</html>
